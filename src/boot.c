@@ -205,7 +205,7 @@ static void PrepareResources(const char *binDir, const char *musDir) {
     /* src template is "music\NN.mus" (FUN_0040ac80 composes the letters
      * "music\" itself), so the port dir prefix must be the folder ABOVE
      * music\ — strip a trailing "\music" when present. */
-    char root[MAX_PATH];
+    char root[MAX_PATH * 2];
     snprintf(root, sizeof(root), "%s", musDir);
     size_t rl = strlen(root);
     if (rl > 6 && _stricmp(root + rl - 6, "\\music") == 0) root[rl - 6] = 0;
@@ -352,9 +352,83 @@ static void GameAllInit(void) {
 /* the original section logs exactly m1..m15; "m0" is written later by the
  * window-activate cycle in WinMain (simulated at end of main until C.3). */
 
+static int DirHasFile(const char *dir, const char *name) {
+    char p[MAX_PATH * 2];
+    FILE *f;
+    if (!dir || !dir[0]) return 0;
+    snprintf(p, sizeof(p), "%s\\%s", dir, name);
+    f = fopen(p, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+}
+
 int main(int argc, char **argv) {
-    const char *binDir = argc > 1 ? argv[1] : "..\\..\\analysis\\assets\\bin";
-    const char *musDir = argc > 2 ? argv[2] : "..\\..\\original\\music";
+    static char binBuf[MAX_PATH + 64], musBuf[MAX_PATH + 64];
+    char exePath[MAX_PATH], exeDir[MAX_PATH], probe[MAX_PATH + 64];
+    const char *binDir = 0, *musDir = 0;
+    int i;
+
+    /* Asset folder lookup.  Explicit argv wins; otherwise keep the original
+     * development-relative paths first, then look for assets/bin and
+     * assets/music relative to the working directory or the executable so a
+     * packaged build runs by double-clicking it. */
+    exeDir[0] = 0;
+    if (GetModuleFileNameA(0, exePath, MAX_PATH) > 0) {
+        char *slash = strrchr(exePath, '\\');
+        if (!slash) slash = strrchr(exePath, '/');
+        if (slash) { *slash = 0; snprintf(exeDir, sizeof(exeDir), "%s", exePath); }
+    }
+    if (argc > 1) {
+        binDir = argv[1];
+    } else {
+        static const char *const binCands[] = {
+            "..\\..\\analysis\\assets\\bin", "assets\\bin",
+            "..\\assets\\bin", "..\\..\\assets\\bin", 0
+        };
+        for (i = 0; binCands[i]; i++) {
+            if (DirHasFile(binCands[i], "BIN_WAVEPACK.bin")) { binDir = binCands[i]; break; }
+        }
+        if (!binDir && exeDir[0]) {
+            snprintf(probe, sizeof(probe), "%s\\assets\\bin", exeDir);
+            if (DirHasFile(probe, "BIN_WAVEPACK.bin")) {
+                snprintf(binBuf, sizeof(binBuf), "%s", probe);
+                binDir = binBuf;
+            } else {
+                snprintf(probe, sizeof(probe), "%s\\..\\assets\\bin", exeDir);
+                if (DirHasFile(probe, "BIN_WAVEPACK.bin")) {
+                    snprintf(binBuf, sizeof(binBuf), "%s", probe);
+                    binDir = binBuf;
+                }
+            }
+        }
+        if (!binDir) binDir = "..\\..\\analysis\\assets\\bin";
+    }
+    if (argc > 2) {
+        musDir = argv[2];
+    } else {
+        static const char *const musCands[] = {
+            "..\\..\\original\\music", "assets\\music",
+            "..\\assets\\music", "..\\..\\assets\\music", 0
+        };
+        for (i = 0; musCands[i]; i++) {
+            if (DirHasFile(musCands[i], "29.mus")) { musDir = musCands[i]; break; }
+        }
+        if (!musDir && exeDir[0]) {
+            snprintf(probe, sizeof(probe), "%s\\assets\\music", exeDir);
+            if (DirHasFile(probe, "29.mus")) {
+                snprintf(musBuf, sizeof(musBuf), "%s", probe);
+                musDir = musBuf;
+            } else {
+                snprintf(probe, sizeof(probe), "%s\\..\\assets\\music", exeDir);
+                if (DirHasFile(probe, "29.mus")) {
+                    snprintf(musBuf, sizeof(musBuf), "%s", probe);
+                    musDir = musBuf;
+                }
+            }
+        }
+        if (!musDir) musDir = "..\\..\\original\\music";
+    }
 
     LogInit(AIRX_VERSION_STR);
     time_t t = time(0);

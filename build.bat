@@ -18,9 +18,7 @@ echo Using compiler: %CC%
 
 if not exist "%ROOT%src\assets_bmppack.c" (
   echo ERROR: src\assets_bmppack.c is missing.
-  echo This file is generated from your own copy of the game's BMPPACK resource
-  echo and is not included in the repository for copyright reasons.
-  echo See README.md, section "Building locally".
+  echo Restore it from the repository.
   exit /b 1
 )
 
@@ -41,13 +39,15 @@ if errorlevel 1 (
 echo [3/3] boot smoke test...
 set "BIN=%ROOT%..\analysis\assets\bin"
 set "MUS=%ROOT%..\original\music"
-if not exist "%BIN%" (
-  echo Assets not found at "%BIN%" - skipping boot smoke test ^(compile check only^).
+if not exist "%BIN%" set "BIN=%ROOT%assets\bin"
+if not exist "%MUS%" set "MUS=%ROOT%assets\music"
+if not exist "%BIN%\BIN_WAVEPACK.bin" (
+  echo Asset folder not found "%BIN%" - skipping boot smoke test.
   echo BUILD OK
   exit /b 0
 )
-if not exist "%MUS%" (
-  echo Music directory not found at "%MUS%" - skipping boot smoke test ^(compile check only^).
+if not exist "%MUS%\29.mus" (
+  echo Music folder not found "%MUS%" - skipping boot smoke test.
   echo BUILD OK
   exit /b 0
 )

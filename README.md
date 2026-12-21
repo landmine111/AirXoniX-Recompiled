@@ -2,58 +2,50 @@
 
 C reconstruction of the old AirXonix (mostly the v1.36 layout). The goal is to keep the game logic, data formats and audio behaviour the same as the original, but run it natively on modern Windows without D3DX7.
 
-This repo is source only. No original game files, extracted assets, reference builds or analysis dumps are tracked here, and neither is `src/assets_bmppack.c` since that one is basically a dump of the game's sprite pack. You'll need your own copy of the game to build something runnable.
+Everything needed to build and run is in this repo now: sources, the generated sprite pack source and the runtime asset files.
 
 ## What's in it
 
-Most of the original game is already ported: the menu wheel, options and control binding, high scores, info screens, pack/level select, save/load, prelude and intro, gameplay, death, level clear/win and game over.
+Most of the original game is ported: the menu wheel, options and control binding, high scores, info screens, pack/level select, save/load, prelude and intro, gameplay, death, level clear/win and game over.
 
 Rendering is a software 3D renderer written for the port (RGB565, z-buffer, wrapping textures with bilinear/trilinear mip filtering, colorkey and additive blending) that replaces the old D3D7 renderer. It draws straight to a 16bpp framebuffer at the client resolution. Window resize is free, F10 cycles 640x480 up to 1600x1200, and F11 / Alt+Enter toggles borderless fullscreen. If the window isn't 4:3, the original 4:3 view is kept centred and fitted instead of being stretched or cropped.
 
 Audio is a port of the original engine as well: 51 SFX, the software ring mixer, music stepper/fades, and DirectSound loaded at runtime.
 
-There's also `AIRX_BOOT_SMOKE=1`, which runs the startup path headless without showing a window, writing settings files or opening DirectSound. Used by the old local build script and for unattended checks.
+There's also `AIRX_BOOT_SMOKE=1`, which runs the startup path headless without showing a window, writing settings files or opening DirectSound. `build.bat` uses it for the smoke check.
 
 ## Layout
 
 ```
 include/        headers
-src/            game sources
+src/            game sources (assets_bmppack.c is the generated BMPPACK blob)
 src/shim/       small Win32/D3DX7/DirectSound/CRT replacement shims
-tools/          maspack_view.c (packs inspector)
+tools/          maspack_view.c (pack inspector)
+assets/bin/     BIN_BMPPACK.bin, BIN_WAVEPACK.bin, BIN_SOUNDINF.bin
+assets/music/   29.mus (SFX bank) and 00..09.mus (music tracks)
 build.bat       local MinGW build script
-.github/workflows/build.yml   GitHub Actions build
+.github/workflows/build.yml   GitHub Actions build + artifact packaging
 ```
 
-## GitHub Actions
+## Downloading a build
 
-The workflow in `.github/workflows/build.yml` runs on pushes, pull requests and manual dispatch. It installs MinGW-w64 on Ubuntu and compiles both `airx_boot.exe` and `maspack_view.exe` with `x86_64-w64-mingw32-gcc`.
+Every push runs `.github/workflows/build.yml`. Open the **Actions** tab, pick the latest run and download the **AirXonix-win64** artifact. Unzip it and run `airx_boot.exe`; the `assets` folder next to it is picked up automatically.
 
-Since `src/assets_bmppack.c` isn't in the repo, CI writes a tiny empty placeholder before building. That's enough to check that everything compiles and links, and both exes get uploaded as artifacts. Don't expect the CI artifact to be playable though, it has no game data in it.
+The workflow installs MinGW-w64 on Ubuntu and builds with `x86_64-w64-mingw32-gcc`, then packages `airx_boot.exe`, `maspack_view.exe` and `assets/` together.
 
 ## Building locally
 
 You need 64-bit MinGW-w64 GCC on Windows (the bundled w64devkit works, or any GCC on PATH).
 
-1. Make your own `src/assets_bmppack.c` from your copy of the game's BMPPACK resource. It just needs to define the things declared in `include/assets_bmppack.h`:
+Just run `build.bat`. It checks the `CC` environment variable first, then `..\tools\w64devkit\bin\cc.exe`, then falls back to `gcc` from PATH. The exes end up in `build\`, and the boot smoke test runs against the repo's `assets` folder if the old dev-layout paths aren't around.
 
-   ```c
-   const AirxPackRec g_packRecs[];  /* {name dword, w, h, offset into blob} */
-   const u8          g_packBlob[];  /* raw RGB565 sprite payloads */
-   const int         g_packCount;
-   ```
+To run it:
 
-2. Run `build.bat`. It checks the `CC` environment variable first, then `..\tools\w64devkit\bin\cc.exe`, then falls back to `gcc` from PATH. The exes end up in `build\`.
+```
+build\airx_boot.exe [binDir] [musicDir]
+```
 
-3. Run the game with the asset folders:
-
-   ```
-   build\airx_boot.exe [binDir] [musicDir]
-   ```
-
-   If you don't pass them it defaults to `..\..\analysis\assets\bin` and `..\..\original\music`, which is how it was laid out when I was working on it. It needs the usual `BIN_*.bin` data packs and the `music\*.mus` files.
-
-If the asset folders aren't there, `build.bat` just skips the boot smoke test and tells you so.
+The arguments are optional. By default it checks the original dev paths (`..\..\analysis\assets\bin` and `..\..\original\music`), then `assets\bin` / `assets\music` relative to the working directory, then the same folders next to or one level above the executable. If you launch `build\airx_boot.exe` from the repo root or from `build\`, it finds `assets/` either way.
 
 ## Controls
 

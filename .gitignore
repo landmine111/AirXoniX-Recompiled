@@ -3,6 +3,3 @@
 *.exe
 *.o
 *.obj
-
-# Generated from the original game's art - not published (see README)
-/src/assets_bmppack.c
