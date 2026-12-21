@@ -3,11 +3,15 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  build:
+  windows:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -40,16 +44,84 @@ jobs:
 
       - name: Package runnable build
         run: |
-          mkdir -p dist/AirXonix
-          cp build/airx_boot.exe dist/AirXonix/
-          cp build/maspack_view.exe dist/AirXonix/
-          cp -r assets dist/AirXonix/assets
-          test -f dist/AirXonix/assets/bin/BIN_WAVEPACK.bin
-          test -f dist/AirXonix/assets/music/29.mus
+          mkdir -p dist/AirXonix-win64
+          cp build/airx_boot.exe dist/AirXonix-win64/
+          cp build/maspack_view.exe dist/AirXonix-win64/
+          cp -r assets dist/AirXonix-win64/assets
+          test -f dist/AirXonix-win64/assets/bin/BIN_WAVEPACK.bin
+          test -f dist/AirXonix-win64/assets/music/29.mus
 
-      - name: Upload build artifact
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: AirXonix-win64
-          path: dist/AirXonix
+          path: dist/AirXonix-win64
           if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Build WebAssembly port
+        run: |
+          bash web/build_wasm.sh
+          test -f web/dist/index.html
+          test -f web/dist/airxonix.js
+          test -f web/dist/airxonix.wasm
+          test -f web/dist/airxonix.data
+
+      - name: Package web build
+        run: |
+          mkdir -p dist-web/AirXonix-web
+          cp web/dist/index.html web/dist/airxonix.js web/dist/airxonix.wasm web/dist/airxonix.data dist-web/AirXonix-web/
+          cp web/README.md dist-web/AirXonix-web/README.md
+          cat > dist-web/AirXonix-web/serve.bat <<'EOF'
+          @echo off
+          cd /d "%~dp0"
+          start "" "http://localhost:8080/"
+          python -m http.server 8080
+          EOF
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirXonix-web
+          path: dist-web/AirXonix-web
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, web]
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Create release archives
+        run: |
+          ls -la release-artifacts
+          cd release-artifacts
+          zip -r "../AirXonix-win64-${GITHUB_REF_NAME}.zip" AirXonix-win64
+          zip -r "../AirXonix-web-${GITHUB_REF_NAME}.zip" AirXonix-web
+          cd ..
+          ls -lh AirXonix-*.zip
+
+      - name: Publish GitHub release
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "AirXonix-win64-${GITHUB_REF_NAME}.zip#Windows x64 build" \
+            "AirXonix-web-${GITHUB_REF_NAME}.zip#WebAssembly web build" \
+            --title "AirXoniX-Recompiled ${GITHUB_REF_NAME}" \
+            --generate-notes

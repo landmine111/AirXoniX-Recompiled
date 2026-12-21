@@ -2,7 +2,7 @@
 
 C reconstruction of the old AirXonix (mostly the v1.36 layout). The goal is to keep the game logic, data formats and audio behaviour the same as the original, but run it natively on modern Windows without D3DX7.
 
-Everything needed to build and run is in this repo now: sources, the generated sprite pack source and the runtime asset files.
+There are now two builds in the repo: the native Windows port in the root (`src/`, `include/`, `assets/`, `build.bat`) and a WebAssembly/browser port in its own `web/` folder. They don't share build files, so working on one doesn't break the other.
 
 ## What's in it
 
@@ -24,16 +24,20 @@ tools/          maspack_view.c (pack inspector)
 assets/bin/     BIN_BMPPACK.bin, BIN_WAVEPACK.bin, BIN_SOUNDINF.bin
 assets/music/   29.mus (SFX bank) and 00..09.mus (music tracks)
 build.bat       local MinGW build script
-.github/workflows/build.yml   GitHub Actions build + artifact packaging
+web/            WebAssembly/browser port (own sources, assets, build script, dist/ and README)
+.github/workflows/build.yml   GitHub Actions: Windows + Web builds, artifacts and tag releases
 ```
 
 ## Downloading a build
 
-Every push runs `.github/workflows/build.yml`. Open the **Actions** tab, pick the latest run and download the **AirXonix-win64** artifact. Unzip it and run `airx_boot.exe`; the `assets` folder next to it is picked up automatically.
+Releases have two zips attached: `AirXonix-win64-<tag>.zip` for Windows and `AirXonix-web-<tag>.zip` for the browser version.
 
-The workflow installs MinGW-w64 on Ubuntu and builds with `x86_64-w64-mingw32-gcc`, then packages `airx_boot.exe`, `maspack_view.exe` and `assets/` together.
+- **Windows:** unzip and run `airx_boot.exe`; the `assets` folder next to it is picked up automatically.
+- **Web:** unzip the `AirXonix-web` folder, serve it over HTTP (any static host, or locally with `python -m http.server 8080` inside the folder) and open the page. It has to be served over HTTP, not opened as `file://`.
 
-## Building locally
+Every push also runs `.github/workflows/build.yml`, which builds both targets and uploads the **AirXonix-win64** and **AirXonix-web** artifacts. The Windows job installs MinGW-w64 on Ubuntu and compiles with `x86_64-w64-mingw32-gcc`; the web job uses Emscripten. Pushing a `v*` tag also creates a GitHub release with both zips.
+
+## Building locally (Windows)
 
 You need 64-bit MinGW-w64 GCC on Windows (the bundled w64devkit works, or any GCC on PATH).
 
@@ -47,11 +51,15 @@ build\airx_boot.exe [binDir] [musicDir]
 
 The arguments are optional. By default it checks the original dev paths (`..\..\analysis\assets\bin` and `..\..\original\music`), then `assets\bin` / `assets\music` relative to the working directory, then the same folders next to or one level above the executable. If you launch `build\airx_boot.exe` from the repo root or from `build\`, it finds `assets/` either way.
 
+## WebAssembly build
+
+The browser port lives in `web/` with its own copy of the sources, web shims, assets and Emscripten build script. A prebuilt copy is in `web/dist/`; run `web\serve.bat` (or `python -m http.server -d web/dist 8080`) and open <http://localhost:8080>. It fills the browser window, starts at native window/DPR resolution and adapts down if needed to stay smooth (F10 cycles Auto and the fixed resolutions, F11/Alt+Enter is fullscreen). See `web/README.md` for details and build instructions.
+
 ## Controls
 
 - Menus: arrows to move around, Enter or Space to pick, Esc/Backspace to go back.
 - Gameplay: arrows steer and carve. `P` or `Pause` pauses, `Q` opens save, `R` opens load, Backspace does a quick save/resume, Esc opens the quit confirmation.
-- Display: F10 cycles the render size (640x480, 800x600, 1024x768, 1280x960, 1600x1200). F11 or Alt+Enter toggles borderless fullscreen.
+- Display: F10 cycles the render size (640x480, 800x600, 1024x768, 1280x960, 1600x1200). F11 or Alt+Enter toggles borderless fullscreen. In the web build F10 starts with an Auto/native mode first.
 
 ## Environment variables
 

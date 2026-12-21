@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>AirXoniX — WebAssembly</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+    color: #cfd6e4;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stage {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+  }
+  #game {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    image-rendering: auto;
+    cursor: none;
+    outline: none;
+  }
+  /* When the user cycles F10 out of Auto into one of the fixed 4:3 modes,
+   * keep the canvas at 4:3 inside the window instead of stretching it. */
+  body.fixed4x3 #game {
+    width: min(100vw, 133.333vh);
+    height: min(75vw, 100vh);
+  }
+  #loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    color: #7fe07f;
+    font-size: 18px;
+    letter-spacing: 1px;
+    z-index: 10;
+    text-align: center;
+    padding: 0 20px;
+  }
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: rgba(220, 230, 245, 0.72);
+    background: rgba(0, 0, 0, 0.55);
+    padding: 4px 10px;
+    border-radius: 4px;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  @media (max-width: 620px) {
+    #hint { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="640" height="480" tabindex="0"></canvas>
+</div>
+<div id="loading">loading AirXoniX&hellip;</div>
+<div id="hint">Arrow keys / Enter &middot; F10 resolution &middot; F11 fullscreen &middot; click or press a key for sound</div>
+
+<script>
+  var Module = {
+    canvas: document.getElementById('game'),
+    onCanvasSize: function (w, h) { window._renderSize = [w, h]; },
+    onRuntimeInitialized: function () {
+      var l = document.getElementById('loading');
+      if (l) l.style.display = 'none';
+      try { document.getElementById('game').focus(); } catch (e) {}
+    },
+    onAbort: function (what) {
+      var l = document.getElementById('loading');
+      if (l) {
+        l.style.display = 'flex';
+        l.textContent = 'AirXoniX failed to start: ' + what;
+      }
+    }
+  };
+  window.addEventListener('keydown', function () {
+    var h = document.getElementById('hint');
+    if (h) h.style.display = 'none';
+  }, { once: true });
+  document.addEventListener('fullscreenchange', function () {
+    if (document.fullscreenElement) {
+      var h = document.getElementById('hint');
+      if (h) h.style.display = 'none';
+    }
+  });
+</script>
+<script src="airxonix.js"></script>
+</body>
+</html>
